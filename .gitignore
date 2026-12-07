@@ -47,3 +47,4 @@ contracts/lib/
 Thumbs.db
 *.pem
 *.tsbuildinfo
+tsc-meta.txt

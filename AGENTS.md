@@ -16,6 +16,10 @@ Ported from the Arc Studio Vite app (`C:\Users\VAI\Github\OpenCircle`, remote `a
 - Telemetry (`tracing.ts`, `console-capture.ts`), the service worker, and the "Built with Arc Studio" fixed watermark were not ported. A small credit link is on the sign-in screen.
 
 ## Gotchas
+- EAS Hosting overwrites the `Origin` request header with the deployment's own origin, so an Origin allowlist always passes there. `/api/agent` filters on `Sec-Fetch-Site: same-origin` (browser-set, required in production) plus `Content-Type: application/json`. This is cost control only: a script can forge both headers. Real abuse protection needs rate limiting or auth.
+- Agent model: `gemini:gemini-3-flash-preview` (~1–2 s, correct tool calls). `gemini-flash-latest` hung >40 s through the gateway. The route aborts the gateway call after 45 s (504 `upstream_timeout`).
+- A new EAS deployment takes a short while to serve on the production alias; re-test a minute after `eas deploy`.
+- SDK 58 `+html.tsx` must spread `useServerDocumentContext()` (`headNodes`/`bodyNodes`), otherwise no JS bundles are injected and the page never hydrates. Output is `static` + `apiRoutes: true`.
 - Passkeys are bound to the domain (rpId). Wallets created on the old Netlify domain do not open on the new domain; users create a new wallet or sign in where it was made.
 - The Circle client key must list the deploy domain in the Circle Console, or every Circle call returns 401.
 - Safari evicts IndexedDB/localStorage after 7 days unless the site is installed to the Home Screen; `InstallBanner` and `SessionPersistenceWarning` handle that.
