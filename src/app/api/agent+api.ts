@@ -13,7 +13,8 @@ import { AGENT_TOOLS } from '@/lib/agent-tools-schema'
 
 const GATEWAY_URL = 'https://null-ai-gateway.admin-null0.workers.dev'
 /** Tool calling needs a provider that honours `tools`; fallback cascades on failure. */
-const DEFAULT_MODEL = 'gemini:gemini-flash-latest'
+// Benchmarked: ~2 s with correct tool calls. `gemini-flash-latest` hung (>40 s).
+const DEFAULT_MODEL = 'gemini:gemini-3-flash-preview'
 
 const MAX_TOKENS = 800
 const MAX_INPUT_BYTES = 16_000
@@ -33,8 +34,24 @@ function json(status: number, payload: unknown): Response {
 
 /**
  * Same-origin check. A cost control against the endpoint being used as an open
- * relay, not authentication (Origin is forgeable outside a browser).
+ * relay, not authentication: a non-browser client can forge every header.
+ *
+ * Measured on EAS Hosting: the platform overwrites `Origin` with the
+ * deployment's own origin, so an Origin allowlist alone always passes there.
+ * `Sec-Fetch-Site` is a browser-set (forbidden) header and does reach the
+ * function, so it is the check that actually stops cross-site browser calls,
+ * including "simple" no-cors POSTs that skip the CORS preflight.
  */
+function requestAllowed(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site')
+  if (site !== null && site !== 'same-origin') return false
+  // Production requires the browser header; plain scripts (curl, fetch from Node) don't send it.
+  if (site === null && process.env.NODE_ENV === 'production') return false
+  // A JSON content type forces a CORS preflight for any cross-origin browser call.
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().startsWith('application/json')) return false
+  return originAllowed(request)
+}
+
 function originAllowed(request: Request): boolean {
   const origin = request.headers.get('origin')
   if (!origin) return false
@@ -44,20 +61,25 @@ function originAllowed(request: Request): boolean {
   } catch {
     return false
   }
-  if (o.hostname === 'localhost' || o.hostname === '127.0.0.1') return true
+  // Explicit allowlist. Host headers are not trusted: behind EAS Hosting they do
+  // not reflect the public origin, and comparing against them failed open.
+  if (PROD_ORIGINS.includes(o.origin) || PREVIEW_ORIGIN_RE.test(o.origin)) return true
   const extra = (process.env.AGENT_ALLOWED_ORIGINS ?? '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean)
   if (extra.includes(o.origin)) return true
-  const host = request.headers.get('x-forwarded-host') ?? request.headers.get('host')
-  if (host && o.host === host) return true
-  try {
-    return o.host === new URL(request.url).host
-  } catch {
-    return false
-  }
+  // Local development only; in production anyone can send `Origin: http://localhost`.
+  if (process.env.NODE_ENV !== 'production' && (o.hostname === 'localhost' || o.hostname === '127.0.0.1')) return true
+  return false
 }
+
+const PROD_ORIGINS = ['https://opencircle.expo.app']
+/** EAS Hosting preview deployments of this project, e.g. https://opencircle--abc123.expo.app */
+const PREVIEW_ORIGIN_RE = /^https:\/\/opencircle--[a-z0-9]+\.expo\.app$/
+
+/** Upper bound on one gateway round-trip, so a slow cascade cannot hang the route. */
+const UPSTREAM_TIMEOUT_MS = 45_000
 
 interface OpenAiToolCall { id?: string; function?: { name?: string; arguments?: string } }
 interface OpenAiCompletion {
@@ -109,7 +131,7 @@ function normalise(payload: OpenAiCompletion) {
 }
 
 export async function POST(request: Request): Promise<Response> {
-  if (!originAllowed(request)) return json(403, { error: 'origin_not_allowed' })
+  if (!requestAllowed(request)) return json(403, { error: 'origin_not_allowed' })
 
   const token = process.env.GATEWAY_TOKEN
   if (!token) return json(500, { error: 'missing_GATEWAY_TOKEN' })
@@ -149,6 +171,7 @@ export async function POST(request: Request): Promise<Response> {
   try {
     upstream = await fetch(`${GATEWAY_URL}/v1/chat/completions`, {
       method: 'POST',
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
@@ -167,7 +190,8 @@ export async function POST(request: Request): Promise<Response> {
         ],
       }),
     })
-  } catch {
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'TimeoutError') return json(504, { error: 'upstream_timeout' })
     return json(502, { error: 'upstream_unreachable' })
   }
 

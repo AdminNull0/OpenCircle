@@ -9,7 +9,9 @@
     "scheme": "opencircle",
     "userInterfaceStyle": "light",
     "backgroundColor": "#f9f9fc",
-    "platforms": ["web"],
+    "platforms": [
+      "web"
+    ],
     "web": {
       "output": "static",
       "bundler": "metro",
@@ -40,6 +42,18 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "origin": false,
+        "apiRoutes": true,
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "3fb2be14-b384-4c21-bc87-7d00b315d640"
+      }
     }
   }
 }

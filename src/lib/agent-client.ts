@@ -60,6 +60,8 @@ function explain(status: number, code: string): string {
       return 'Could not reach the AI gateway.'
     case 'upstream_rejected_key':
       return 'The AI gateway rejected the server token.'
+    case 'upstream_timeout':
+      return 'The AI gateway took too long to answer. Try again.'
     case 'prompt_too_large':
       return 'That message is too long. Try a shorter question.'
     default:
