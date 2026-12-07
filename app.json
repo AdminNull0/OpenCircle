@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "OpenCircle",
+    "slug": "opencircle",
+    "owner": "admin.null0",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./public/icons/icon-512x512.png",
+    "scheme": "opencircle",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#f9f9fc",
+    "platforms": ["web"],
+    "web": {
+      "output": "static",
+      "bundler": "metro",
+      "favicon": "./public/icons/icon-192x192.png",
+      "name": "OpenCircle",
+      "shortName": "OpenCircle",
+      "description": "Open-source USDC wallet: Send, Receive, Swap, Bridge on Arc Mainnet",
+      "themeColor": "#122d45",
+      "backgroundColor": "#f9f9fc"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": false,
+          "apiRoutes": true
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f9f9fc",
+          "image": "./public/icons/icon-512x512.png",
+          "imageWidth": 96
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

@@ -1,0 +1,49 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+/ios
+/android
+
+# Metro
+.metro-health-check*
+
+# Secrets and local env files (never commit; .env.example is the template)
+.env
+.env.*
+!.env.example
+secrets.json
+
+# Logs and local tooling output
+.logs/
+*.log
+tsc-summary.txt
+viem-tree.txt
+env-names.txt
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/lib/
+
+# OS / TypeScript
+.DS_Store
+Thumbs.db
+*.pem
+*.tsbuildinfo
